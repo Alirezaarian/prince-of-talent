@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>سیاه‌چال ریاضی — کاخ شرقی</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #18100c;
+      font-family: 'Vazirmatn', 'Tahoma', 'Segoe UI', system-ui, sans-serif;
+      color: #fdf1d6;
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      touch-action: none;
+      image-rendering: pixelated;
+    }
+
+    /* Diegetic Eastern Palace UI Overlay */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .hud-left-pad {
+      padding-left: 52px;
+    }
+
+    .stone-plaque {
+      background: linear-gradient(180deg, rgba(64, 38, 24, 0.94) 0%, rgba(36, 20, 14, 0.96) 100%);
+      border: 2px solid #c9943c;
+      box-shadow: inset 0 1px 0 rgba(255, 224, 150, 0.3), 0 4px 12px rgba(0, 0, 0, 0.65);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 13px;
+      line-height: 1.35;
+      color: #faecd2;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+      pointer-events: auto;
+    }
+
+    .stone-plaque strong {
+      color: #ffd06b;
+      font-weight: 700;
+    }
+
+    .hp-hearts {
+      color: #ff6b6b !important;
+      letter-spacing: 2px;
+      font-size: 15px;
+    }
+
+    .stone-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      background: linear-gradient(180deg, #6e4228 0%, #442516 100%);
+      border: 2px solid #d4a146;
+      box-shadow: inset 0 1px 0 rgba(255, 228, 165, 0.3), 0 3px 0 #1f1009, 0 4px 10px rgba(0, 0, 0, 0.55);
+      border-radius: 6px;
+      color: #fff2d8;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 11px;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.06s ease, filter 0.1s ease;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+    }
+
+    .stone-btn:hover {
+      filter: brightness(1.12);
+    }
+
+    .stone-btn:active, .stone-btn.pressed {
+      transform: translateY(2px);
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5), 0 1px 0 #1f1009;
+      border-color: #ffe08a;
+    }
+
+    .stone-btn.accent-btn {
+      background: linear-gradient(180deg, #257a73 0%, #164f4b 100%);
+      border-color: #5cd6ca;
+      color: #e6fffc;
+    }
+
+    .stone-btn.fight-btn {
+      background: linear-gradient(180deg, #a8322e 0%, #6e1c1a 100%);
+      border-color: #ff9c78;
+      color: #fff1eb;
+    }
+
+    /* Status / Combat / Pitfall Toast */
+    .pit-toast {
+      position: fixed;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      background: linear-gradient(180deg, rgba(84, 28, 24, 0.96) 0%, rgba(44, 14, 12, 0.98) 100%);
+      border: 2px solid #f08a6c;
+      border-radius: 8px;
+      padding: 7px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffe3d8;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    .pit-toast.tone-success {
+      background: linear-gradient(180deg, rgba(22, 74, 56, 0.96) 0%, rgba(12, 42, 32, 0.98) 100%);
+      border-color: #6ee8b2;
+      color: #dcfff0;
+    }
+
+    .pit-toast.visible {
+      opacity: 1;
+    }
+
+    /* Fullscreen Overlays */
+    .dungeon-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: radial-gradient(circle at 50% 42%, rgba(46, 26, 14, 0.56) 0%, rgba(16, 9, 6, 0.88) 100%);
+      padding: 14px;
+      pointer-events: auto;
+      text-align: center;
+    }
+
+    .dungeon-overlay.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    #level-select-modal {
+      z-index: 28;
+    }
+
+    #math-modal {
+      z-index: 30;
+    }
+
+    #level-complete-overlay,
+    #victory-overlay {
+      z-index: 34;
+      background: radial-gradient(circle at 50% 42%, rgba(18, 56, 44, 0.62) 0%, rgba(10, 14, 12, 0.9) 100%);
+    }
+
+    #gameover-overlay {
+      z-index: 35;
+      background: radial-gradient(circle at 50% 42%, rgba(62, 16, 16, 0.62) 0%, rgba(14, 8, 8, 0.9) 100%);
+    }
+
+    .title-frame {
+      background: linear-gradient(180deg, rgba(58, 34, 21, 0.97) 0%, rgba(30, 17, 11, 0.99) 100%);
+      border: 3px solid #d9a441;
+      box-shadow: inset 0 2px 0 rgba(255, 224, 150, 0.35), 0 0 28px rgba(217, 146, 48, 0.25), 0 14px 36px rgba(0, 0, 0, 0.88);
+      border-radius: 12px;
+      padding: 20px 24px;
+      max-width: 480px;
+      width: min(94vw, 480px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .title-badge {
+      font-size: 13px;
+      letter-spacing: 0.4px;
+      color: #ffd578;
+      background: rgba(217, 146, 48, 0.16);
+      border: 1px solid rgba(240, 186, 86, 0.55);
+      border-radius: 999px;
+      padding: 3px 13px;
+    }
+
+    .title-badge.danger {
+      color: #ff9c9c;
+      background: rgba(214, 58, 58, 0.2);
+      border-color: rgba(255, 118, 118, 0.55);
+    }
+
+    .title-badge.success {
+      color: #8bf5c5;
+      background: rgba(36, 152, 108, 0.22);
+      border-color: rgba(112, 232, 182, 0.6);
+    }
+
+    .title-heading {
+      font-size: clamp(24px, 4.8vw, 36px);
+      font-weight: 800;
+      color: #fff4d8;
+      text-shadow: 0 3px 0 #1f1008, 0 0 18px rgba(255, 174, 62, 0.5);
+      line-height: 1.25;
+    }
+
+    .title-desc {
+      font-size: 13.5px;
+      color: #eddcc2;
+      line-height: 1.65;
+    }
+
+    .cta-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .start-cta {
+      min-width: 148px;
+      min-height: 44px;
+      font-size: 16px;
+      padding: 9px 22px;
+      background: linear-gradient(180deg, #e08d2d 0%, #9c4d12 100%);
+      border-color: #ffd584;
+      color: #fff9ec;
+    }
+
+    .secondary-cta {
+      min-height: 44px;
+      font-size: 14px;
+      padding: 9px 16px;
+    }
+
+    /* Level Selector Grid (10 Levels) */
+    .level-select-frame {
+      max-width: 560px;
+      width: min(95vw, 560px);
+      max-height: 88dvh;
+      overflow-y: auto;
+    }
+
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      width: 100%;
+    }
+
+    .level-card-btn {
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 8px 12px;
+      min-height: 52px;
+      text-align: right;
+      gap: 2px;
+    }
+
+    .level-card-btn.current {
+      border-color: #66e8dc;
+      background: linear-gradient(180deg, #276e6a 0%, #174442 100%);
+    }
+
+    .level-card-btn.completed {
+      border-color: #ffe084;
+    }
+
+    .lvl-num {
+      font-size: 12px;
+      color: #ffd578;
+    }
+
+    .lvl-name {
+      font-size: 14px;
+      color: #fff4df;
+    }
+
+    /* Retro Math Puzzle Modal */
+    .math-frame {
+      max-width: 400px;
+      width: min(94vw, 400px);
+      padding: 16px 18px;
+      gap: 9px;
+      border-color: #e0ad48;
+    }
+
+    .math-prompt {
+      font-size: 14px;
+      color: #f4e4c8;
+      font-weight: 600;
+    }
+
+    .math-equation-box {
+      direction: ltr;
+      unicode-bidi: isolate;
+      width: 100%;
+      background: #1a100a;
+      border: 2px solid #b88438;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);
+      border-radius: 6px;
+      padding: 9px 12px;
+      font-family: 'Courier New', monospace;
+      font-size: clamp(22px, 4.5vw, 30px);
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: #ffde7d;
+      text-shadow: 0 2px 0 #0e0804;
+    }
+
+    .math-input-row {
+      display: flex;
+      width: 100%;
+      gap: 7px;
+      direction: rtl;
+    }
+
+    #math-input {
+      flex: 1 1 0;
+      min-width: 0;
+      width: 0;
+      direction: ltr;
+      text-align: center;
+      font-family: 'Courier New', monospace;
+      font-size: 21px;
+      font-weight: 700;
+      color: #fff8e6;
+      background: #24160e;
+      border: 2px solid #c9943c;
+      border-radius: 6px;
+      padding: 7px 10px;
+      min-height: 44px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #math-input:focus {
+      border-color: #ffe082;
+      box-shadow: 0 0 0 2px rgba(255, 210, 100, 0.28);
+    }
+
+    .math-submit-btn {
+      min-width: 82px;
+      min-height: 44px;
+      font-size: 15px;
+      background: linear-gradient(180deg, #278a68 0%, #175c45 100%);
+      border-color: #78e8be;
+      color: #f4fff8;
+    }
+
+    .math-feedback {
+      min-height: 16px;
+      font-size: 12.5px;
+      color: #ff9c9c;
+      font-weight: 600;
+    }
+
+    .math-numpad {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      width: 100%;
+      direction: ltr;
+    }
+
+    .numpad-btn {
+      min-height: 38px;
+      font-size: 16px;
+      font-family: 'Courier New', monospace;
+      padding: 5px 4px;
+    }
+
+    .numpad-btn.fn-btn {
+      font-family: 'Vazirmatn', 'Tahoma', sans-serif;
+      font-size: 12px;
+      background: linear-gradient(180deg, #6b3532 0%, #441f1e 100%);
+      border-color: #c27c78;
+    }
+
+    .math-fight-row {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+
+    .math-fight-row .fight-btn {
+      width: 100%;
+      min-height: 40px;
+      font-size: 14px;
+    }
+
+    /* On-Screen Touch Controls */
+    #touch-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      width: 100%;
+      direction: ltr;
+      pointer-events: none;
+      gap: 8px;
+    }
+
+    #touch-controls.hidden {
+      display: none;
+    }
+
+    .touch-cluster {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      pointer-events: none;
+    }
+
+    .touch-btn {
+      pointer-events: auto;
+      touch-action: none;
+      min-width: 48px;
+      min-height: 48px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, rgba(96, 58, 34, 0.88) 0%, rgba(52, 29, 17, 0.92) 100%);
+      border: 2px solid rgba(217, 164, 65, 0.85);
+      box-shadow: inset 0 1px 0 rgba(255, 232, 170, 0.25), 0 4px 0 rgba(22, 11, 6, 0.92), 0 6px 14px rgba(0, 0, 0, 0.55);
+      color: #fff3da;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+    }
+
+    .touch-btn.action-jump {
+      background: linear-gradient(180deg, rgba(214, 134, 38, 0.9) 0%, rgba(142, 74, 16, 0.94) 100%);
+      border-color: rgba(255, 212, 128, 0.92);
+      min-width: 58px;
+    }
+
+    .touch-btn.action-attack {
+      background: linear-gradient(180deg, rgba(168, 46, 42, 0.92) 0%, rgba(108, 24, 22, 0.95) 100%);
+      border-color: #ff9c78;
+      min-width: 62px;
+      font-size: 13px;
+    }
+
+    .touch-btn.action-defend {
+      background: linear-gradient(180deg, rgba(36, 120, 116, 0.92) 0%, rgba(20, 74, 72, 0.95) 100%);
+      border-color: #74e8de;
+      min-width: 58px;
+      font-size: 13px;
+    }
+
+    .touch-btn.combat-active {
+      box-shadow: 0 0 14px rgba(255, 180, 90, 0.65), 0 4px 0 rgba(22, 11, 6, 0.92);
+    }
+
+    .touch-btn.action-interact {
+      min-width: 64px;
+      font-size: 12.5px;
+      background: linear-gradient(180deg, rgba(40, 108, 92, 0.9) 0%, rgba(22, 66, 56, 0.94) 100%);
+      border-color: #7ee3c4;
+    }
+
+    .touch-btn.action-interact.highlight {
+      background: linear-gradient(180deg, rgba(46, 162, 112, 0.96) 0%, rgba(26, 104, 72, 0.98) 100%);
+      border-color: #a6ffda;
+      box-shadow: 0 0 14px rgba(100, 245, 180, 0.6), 0 4px 0 rgba(22, 11, 6, 0.92);
+    }
+
+    .touch-btn.action-grab {
+      min-width: 56px;
+      font-size: 12.5px;
+    }
+
+    .touch-btn.action-grab.highlight {
+      background: linear-gradient(180deg, rgba(42, 146, 134, 0.95) 0%, rgba(22, 88, 82, 0.96) 100%);
+      border-color: #8cf5de;
+      box-shadow: 0 0 12px rgba(112, 242, 214, 0.55), 0 4px 0 rgba(22, 11, 6, 0.92);
+    }
+
+    .touch-btn.action-grab.hanging {
+      background: linear-gradient(180deg, rgba(162, 62, 54, 0.94) 0%, rgba(102, 32, 28, 0.96) 100%);
+      border-color: #ffaaaa;
+    }
+
+    .touch-btn.pressed {
+      transform: translateY(3px);
+      border-color: #ffe082;
+      filter: brightness(1.18);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(22, 11, 6, 0.92);
+    }
+
+    .controls-hint {
+      direction: rtl;
+      unicode-bidi: isolate;
+      font-size: 11.5px;
+      color: #e4cfa8;
+      background: rgba(34, 19, 12, 0.84);
+      border: 1px solid rgba(201, 148, 60, 0.5);
+      border-radius: 6px;
+      padding: 4px 9px;
+      pointer-events: none;
+    }
+
+    @media (max-width: 820px), (pointer: coarse) {
+      .controls-hint,
+      #hud-tile,
+      #hud-state {
+        display: none;
+      }
+      .stone-plaque {
+        font-size: 11.5px;
+        padding: 4px 7px;
+      }
+      .stone-btn {
+        font-size: 11.5px;
+        padding: 5px 8px;
+        min-height: 34px;
+      }
+      .touch-cluster {
+        gap: 5px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+      .touch-btn {
+        min-width: 44px;
+        min-height: 44px;
+        padding: 5px 8px;
+        font-size: 12px;
+      }
+      .touch-btn.action-attack,
+      .touch-btn.action-defend,
+      .touch-btn.action-interact,
+      .touch-btn.action-grab {
+        min-width: 52px;
+        font-size: 11.5px;
+      }
+    }
+
+    @media (max-height: 450px) {
+      .math-frame {
+        padding: 10px 14px;
+        gap: 5px;
+      }
+      .math-equation-box {
+        padding: 5px 8px;
+        font-size: 20px;
+      }
+      .numpad-btn {
+        min-height: 32px;
+        font-size: 14px;
+      }
+      .level-grid {
+        grid-template-columns: repeat(5, 1fr);
+      }
+    }
+  </style>
+  <script src="https://www.gstatic.com/pillowfort/storage/v1.js" crossorigin="anonymous"></script><script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <!-- Live Gameplay HUD & On-Screen Touch Buttons -->
+  <div id="ui-layer">
+    <div class="hud-top">
+      <div class="hud-group">
+        <div id="hud-level" class="stone-plaque">مرحله <strong>۱/۱۰</strong>: تالار آفتاب</div>
+        <div id="hud-hp" class="stone-plaque">جان: <strong class="hp-hearts">♥♥♥♥</strong></div>
+        <div id="hud-gates" class="stone-plaque">دروازه‌ها: <strong>۰ / ۲</strong></div>
+        <div id="hud-state" class="stone-plaque">وضعیت: <strong>ایستاده</strong></div>
+        <div id="hud-tile" class="stone-plaque">کاشی: <strong>۳ ، ۳</strong></div>
+      </div>
+      <div class="hud-group hud-left-pad">
+        <button id="btn-levels" class="stone-btn accent-btn" type="button" title="انتخاب مرحله">مراحل ☰</button>
+        <button id="btn-reset" class="stone-btn" type="button" title="شروع مجدد مرحله">بازگشت ↺</button>
+        <button id="btn-mute" class="stone-btn" type="button" title="قطع/وصل صدا">صدا 🔊</button>
+      </div>
+    </div>
+
+    <div id="pit-toast" class="pit-toast">سقوط در دره! بازگشت به سکوی امن</div>
+
+    <div id="touch-controls" class="hidden">
+      <div class="touch-cluster">
+        <button id="tc-left" class="touch-btn" type="button" aria-label="چپ">◀</button>
+        <button id="tc-right" class="touch-btn" type="button" aria-label="راست">▶</button>
+      </div>
+      <div class="controls-hint">حرکت: جهت‌ها/AD | پرش/بالارفتن: Space/↑ | لبه: C/Shift | دروازه: E | حمله: J/Z | دفاع: K/↓</div>
+      <div class="touch-cluster">
+        <button id="tc-interact" class="touch-btn action-interact" type="button" aria-label="باز کردن دروازه">دروازه</button>
+        <button id="tc-defend" class="touch-btn action-defend" type="button" aria-label="دفاع">دفاع 🛡️</button>
+        <button id="tc-attack" class="touch-btn action-attack" type="button" aria-label="حمله">حمله ⚔️</button>
+        <button id="tc-grab" class="touch-btn action-grab" type="button" aria-label="گرفتن لبه">لبه</button>
+        <button id="tc-jump" class="touch-btn action-jump" type="button" aria-label="پرش">پرش</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay over Live Animated Eastern Palace -->
+  <div id="title-overlay" class="dungeon-overlay">
+    <div class="title-frame">
+      <div class="title-badge">هزارتوی ۱۰ مرحله‌ای کاخ شرقی</div>
+      <h1 class="title-heading">سیاه‌چال ریاضی</h1>
+      <p id="title-controls-copy" class="title-desc">
+        در ۱۰ تالار هزارتوی کاخ شرقی مسیر اصلی و درِ خروج زمردین را بیاب! با <strong>E</strong> دروازه را بگشا و معمای نگهبان را حل کن — در اولین پاسخ اشتباه نبرد شمشیر (<strong>J</strong> حمله / <strong>K</strong> دفاع) آغاز می‌شود و از دومین اشتباه مستقیم از جانت کم خواهد شد!
+      </p>
+      <div class="cta-row">
+        <button id="btn-start" class="stone-btn start-cta" type="button">شروع بازی</button>
+        <button id="btn-open-levels-title" class="stone-btn accent-btn secondary-cta" type="button">انتخاب مرحله (۱ تا ۱۰)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 10-Level Selector Modal -->
+  <div id="level-select-modal" class="dungeon-overlay hidden" role="dialog" aria-modal="true">
+    <div class="title-frame level-select-frame">
+      <div class="title-badge">نقشهٔ تالارهای کاخ شرقی</div>
+      <h2 class="title-heading" style="font-size: 24px;">انتخاب مرحله</h2>
+      <div id="level-grid" class="level-grid"></div>
+      <div class="cta-row">
+        <button id="btn-close-levels" class="stone-btn secondary-cta" type="button">بستن</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Retro Math Puzzle Modal -->
+  <div id="math-modal" class="dungeon-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="math-modal-title">
+    <div class="title-frame math-frame">
+      <div id="math-modal-title" class="title-badge">⚔️ نگهبان کاخ</div>
+      <div class="math-prompt">حاصل را بنویس تا نگهبان راه را باز کند:</div>
+      <div id="math-equation" class="math-equation-box">14 + 9 = ?</div>
+      <div class="math-input-row">
+        <input id="math-input" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="؟" aria-label="پاسخ عددی" />
+        <button id="btn-math-submit" class="stone-btn math-submit-btn" type="button">تأیید</button>
+      </div>
+      <div id="math-feedback" class="math-feedback"></div>
+      <div class="math-numpad">
+        <button class="stone-btn numpad-btn numpad-digit" type="button" data-digit="1">۱</button>
+        <button class="stone-btn numpad-btn numpad-digit" type="button" data-digit="2">۲</button>
+        <button class="stone-btn numpad-btn numpad-digit" type="button" data-digit="3">۳</button>
+        <button class="stone-btn numpad-btn numpad-digit" type="button" data-digit="4">۴</button>
+        <button class="stone-btn numpad-btn numpad-digit" type="button" data-digit="5">۵</button>
+        <button class="stone-btn numpad-btn numpad-digit" type="button" data-digit="6">۶</button>
+        <button class="stone-btn numpad-btn numpad-digit" type="button" data-digit="7">۷</button>
+        <button class="stone-btn numpad-btn numpad-digit" type="button" data-digit="8">۸</button>
+        <button class="stone-btn numpad-btn numpad-digit" type="button" data-digit="9">۹</button>
+        <button class="stone-btn numpad-btn numpad-digit" type="button" data-digit="0">۰</button>
+        <button id="btn-math-back" class="stone-btn numpad-btn fn-btn" type="button">حذف ⌫</button>
+        <button id="btn-math-clear" class="stone-btn numpad-btn fn-btn" type="button">پاک</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Level Complete Overlay (Levels 1..9) -->
+  <div id="level-complete-overlay" class="dungeon-overlay hidden" role="dialog" aria-modal="true">
+    <div class="title-frame">
+      <div id="level-complete-badge" class="title-badge success">مرحله ۱ تکمیل شد</div>
+      <h2 class="title-heading">آفرین!</h2>
+      <p id="level-complete-detail" class="title-desc"></p>
+      <div class="cta-row">
+        <button id="btn-next-level" class="stone-btn start-cta" type="button">ورود به مرحله بعد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Overlay (Completed Level 10) -->
+  <div id="victory-overlay" class="dungeon-overlay hidden" role="dialog" aria-modal="true">
+    <div class="title-frame">
+      <div class="title-badge success">فتح کامل کاخ شرقی</div>
+      <h2 class="title-heading">پیروز شدی!</h2>
+      <p id="victory-detail" class="title-desc"></p>
+      <div class="cta-row">
+        <button id="btn-victory-l1" class="stone-btn start-cta" type="button">بازی از مرحله ۱</button>
+        <button id="btn-victory-levels" class="stone-btn accent-btn secondary-cta" type="button">انتخاب مرحله</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay (Hero HP reached 0 in combat) -->
+  <div id="gameover-overlay" class="dungeon-overlay hidden" role="dialog" aria-modal="true">
+    <div class="title-frame">
+      <div class="title-badge danger">شکست در نبرد</div>
+      <h2 class="title-heading">شکست خوردی!</h2>
+      <p id="gameover-detail" class="title-desc">در نبرد با نگهبان شکست خوردی.</p>
+      <button id="btn-restart" class="stone-btn start-cta" type="button">شروع دوباره ↺</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
